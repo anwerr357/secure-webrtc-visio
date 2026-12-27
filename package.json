@@ -8,8 +8,16 @@
     "dev": "node --watch server.js",
     "certs": "scripts/gen-certs.sh",
     "test": "node --test test/*.test.js",
+    "test:lan": "node --test test/lan.test.js test/client.test.js test/protocol.test.js test/qos.test.js",
     "e2e": "node scripts/e2e.mjs",
-    "congestion": "node scripts/congestion-e2e.mjs"
+    "congestion": "node scripts/congestion-e2e.mjs",
+    "lan": "node server.js --lan",
+    "demo:install": "bash scripts/install-demo.sh",
+    "demo": "node scripts/demo.mjs",
+    "online": "node server.js --online",
+    "online:account": "node scripts/online-account.mjs",
+    "prepare:vercel": "node scripts/prepare-vercel.mjs",
+    "test:online": "node --test test/online.test.js"
   },
   "dependencies": {
     "express": "^4.22.3",

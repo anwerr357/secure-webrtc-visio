@@ -3,3 +3,15 @@ data
 certs
 .env
 .git
+.vercel
+dist-vercel-*
+.env.*
+**/*.pem
+**/*.key
+**/*.crt
+.claude
+.codex
+.agents
+.aws
+docs
+.demo-tools

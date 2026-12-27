@@ -21,10 +21,11 @@ before(async () => {
     turnUrls: ["turn:example.org:3478"],
     turnSecret: TURN_SECRET,
   });
-  server.listen(0);
-  await once(server, "listening");
-  base = `http://localhost:${server.address().port}`;
-  wsUrl = `ws://localhost:${server.address().port}/ws`;
+  const listening = once(server, "listening", { signal: AbortSignal.timeout(5000) });
+  server.listen(0, "127.0.0.1");
+  await listening;
+  base = `http://127.0.0.1:${server.address().port}`;
+  wsUrl = `ws://127.0.0.1:${server.address().port}/ws`;
 });
 
 after(() => {
@@ -128,8 +129,8 @@ test("peers in a room exchange offers; outsiders cannot reach them", async () =>
   assert.deepEqual(joined.peers, [{ id: alice.id, user: "alice" }]);
   assert.deepEqual(await alice.next(), { type: "peer-joined", id: bob.id, user: "bob" });
 
-  bob.send(JSON.stringify({ type: "offer", to: alice.id, data: { type: "offer", sdp: "v=0" } }));
-  assert.deepEqual(await alice.next(), { type: "offer", from: bob.id, data: { type: "offer", sdp: "v=0" } });
+  bob.send(JSON.stringify({ type: "offer", to: alice.id, data: { type: "offer", sdp: "v=0\r\n" } }));
+  assert.deepEqual(await alice.next(), { type: "offer", from: bob.id, data: { type: "offer", sdp: "v=0\r\n" } });
 
   // Eve is authenticated but not in r1: she cannot inject an offer.
   eve.send(JSON.stringify({ type: "offer", to: alice.id, data: { type: "offer", sdp: "evil" } }));
@@ -146,6 +147,6 @@ test("invalid room names and unknown types are rejected", async () => {
   ws.send(JSON.stringify({ type: "join", room: "../../etc" }));
   assert.equal((await ws.next()).type, "error");
   ws.send(JSON.stringify({ type: "hack" }));
-  assert.equal((await ws.next()).message, "Unknown type: hack");
+  assert.equal((await ws.next()).message, "Unknown type");
   ws.close();
 });

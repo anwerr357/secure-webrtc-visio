@@ -10,7 +10,10 @@
 <body>
   <header>
     <h1>Secure Visio</h1>
-    <span id="whoami"></span>
+    <div class="row">
+      <span id="whoami"></span>
+      <button id="logoutBtn" class="secondary" hidden>Sign out</button>
+    </div>
   </header>
 
   <!-- Step 1: authenticate. The server returns a JWT used for the API and
@@ -18,11 +21,14 @@
   <section id="loginView" class="card">
     <h2>Sign in</h2>
     <form id="loginForm">
-      <label>Username <input id="username" autocomplete="username" required></label>
-      <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
+      <label>Username <input id="username" maxlength="20" autocomplete="username" required></label>
+      <label>Password <input id="password" maxlength="256" type="password" autocomplete="current-password" required></label>
+      <label id="registrationLabel" hidden>Registration code
+        <input id="registrationCode" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false" disabled>
+      </label>
       <div class="row">
-        <button type="submit" data-action="login">Log in</button>
-        <button type="submit" data-action="register" class="secondary">Create account</button>
+        <button type="submit" id="loginBtn" data-action="login">Log in</button>
+        <button type="submit" id="registerBtn" data-action="register" class="secondary" hidden>Create account</button>
       </div>
     </form>
     <p id="loginError" class="error"></p>
@@ -31,16 +37,23 @@
   <!-- Step 2: choose a room. -->
   <section id="lobbyView" class="card" hidden>
     <h2>Join a room</h2>
+    <button id="createRoom" hidden>Create private call</button>
     <form id="joinForm" class="row">
-      <input id="roomName" value="demo" maxlength="32" required>
+      <input id="roomName" value="demo" aria-label="Room name" autocomplete="off" spellcheck="false" maxlength="32" required>
       <button type="submit">Join</button>
     </form>
-    <label class="check"><input id="relayOnly" type="checkbox"> Force TURN relay (test NAT traversal)</label>
+    <label id="relayOption" class="check"><input id="relayOnly" type="checkbox"> Force TURN relay (test NAT traversal)</label>
     <p id="lobbyError" class="error"></p>
   </section>
 
   <!-- Step 3: the call. -->
   <section id="callView" hidden>
+    <div id="invitation" hidden>
+      <label>Invitation code — share only with the people you want to admit
+        <input id="inviteCode" readonly autocomplete="off" spellcheck="false">
+      </label>
+      <button id="copyInvite">Copy code</button>
+    </div>
     <div class="call-layout">
       <div id="grid" class="grid"></div>
       <aside class="chat">

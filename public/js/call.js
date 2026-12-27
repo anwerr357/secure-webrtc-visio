@@ -11,16 +11,23 @@ import { CongestionController, LEVELS } from "./qos.js";
 export class Call {
   // ui: callbacks the page implements (addPeer, removePeer, peerStream,
   // peerState, peerStats, chat).
-  constructor({ signaling, iceServers, relayOnly, localStream, ui }) {
+  constructor({ signaling, iceServers, relayOnly, media, peers, ui }) {
     this.signaling = signaling;
+    this.ended = false;
     this.rtcConfig = { iceServers, iceTransportPolicy: relayOnly ? "relay" : "all" };
-    this.localStream = localStream;
-    this.cameraTrack = localStream.getVideoTracks()[0] ?? null;
+    this.ready = media.then((stream) => {
+      if (this.ended) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      this.localStream = stream;
+      this.cameraTrack = stream.getVideoTracks()[0] ?? null;
+    });
     this.screenTrack = null;
     this.ui = ui;
     this.peers = new Map(); // peer id -> { pc, dc, user, qos, statsState, queue }
 
-    signaling.on("joined", ({ peers }) => peers.forEach((p) => this.addPeer(p, true)));
+    peers.forEach((p) => this.addPeer(p, true));
     signaling.on("peer-joined", (p) => this.addPeer(p, false));
     signaling.on("peer-left", ({ id }) => this.removePeer(id));
     signaling.on("offer", ({ from, data }) => this.onOffer(from, data));
@@ -28,10 +35,6 @@ export class Call {
     signaling.on("ice", ({ from, data }) => this.enqueue(from, (pc) => pc.addIceCandidate(data)));
 
     this.statsTimer = setInterval(() => this.pollStats(), 1000);
-  }
-
-  join(room) {
-    this.signaling.send("join", { room });
   }
 
   // initiator = true when we are the newcomer: we send the offer.
@@ -43,10 +46,15 @@ export class Call {
     this.peers.set(id, peer);
     this.ui.addPeer(id, user);
 
-    for (const track of this.localStream.getTracks()) {
-      const sending = track.kind === "video" && this.screenTrack ? this.screenTrack : track;
-      pc.addTrack(sending, this.localStream);
-    }
+    // Offers and ICE may arrive while the browser asks for permission.
+    this.enqueue(id, async () => {
+      await this.ready;
+      if (!this.peers.has(id)) return;
+      for (const track of this.localStream.getTracks()) {
+        const sending = track.kind === "video" && this.screenTrack ? this.screenTrack : track;
+        pc.addTrack(sending, this.localStream);
+      }
+    });
 
     pc.onicecandidate = (e) => {
       if (e.candidate) this.signaling.send("ice", { to: id, data: e.candidate.toJSON() });
@@ -79,7 +87,7 @@ export class Call {
   enqueue(id, task) {
     const peer = this.peers.get(id);
     if (!peer) return;
-    peer.queue = peer.queue.then(() => task(peer.pc)).catch((err) => console.error(`peer ${id}:`, err));
+    peer.queue = peer.queue.then(() => this.peers.get(id) === peer && task(peer.pc)).catch((err) => console.error(`peer ${id}:`, err));
   }
 
   removePeer(id) {
@@ -148,6 +156,10 @@ export class Call {
 
   async startScreenShare() {
     const display = await navigator.mediaDevices.getDisplayMedia({ video: true });
+    if (this.ended) {
+      display.getTracks().forEach((track) => track.stop());
+      return;
+    }
     this.screenTrack = display.getVideoTracks()[0];
     // replaceTrack swaps what a sender transmits without renegotiating SDP.
     await this.replaceVideo(this.screenTrack);
@@ -173,11 +185,13 @@ export class Call {
   }
 
   hangup() {
+    this.ended = true;
+    this.localStream?.getTracks().forEach((track) => track.stop());
     clearInterval(this.statsTimer);
     this.screenTrack?.stop();
     this.signaling.send("leave");
     for (const id of [...this.peers.keys()]) this.removePeer(id);
-    for (const type of ["joined", "peer-joined", "peer-left", "offer", "answer", "ice"]) {
+    for (const type of ["peer-joined", "peer-left", "offer", "answer", "ice"]) {
       this.signaling.on(type, () => {});
     }
   }

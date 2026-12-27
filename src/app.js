@@ -8,12 +8,27 @@ import express from "express";
 import { createAuth } from "./auth.js";
 import { attachSignaling } from "./signaling.js";
 import { iceServersFor } from "./turn.js";
+import { onlineAccess } from "./online.js";
 
-export function createServer(config) {
+export function createServer(config, auth = createAuth(config)) {
+  if (config.lan && !config.tls) throw new Error("LAN requires TLS");
   const app = express();
-  const auth = createAuth(config);
 
+  if (config.online) {
+    app.set("trust proxy", "loopback");
+    app.use(onlineAccess(config.online));
+  }
   app.use(securityHeaders);
+  if (config.lan) {
+    app.use((req, res, next) => {
+      if (!config.lan.accepts(req)) return res.sendStatus(403);
+      next();
+    });
+  }
+  app.use("/api", (req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    next();
+  });
   app.use(express.json({ limit: "10kb" }));
   app.use(express.static(path.resolve("public")));
 
@@ -25,7 +40,7 @@ export function createServer(config) {
   const server = config.tls
     ? https.createServer(config.tls, app)
     : http.createServer(app);
-  attachSignaling(server, auth);
+  attachSignaling(server, auth, config.lan, config.online);
   return server;
 }
 
@@ -45,7 +60,7 @@ function securityHeaders(req, res, next) {
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self'",
-    "connect-src 'self' wss: ws:",
+    "connect-src 'self' " + (req.secure ? "wss:" : "ws:"),
     "media-src 'self' blob:",
     "img-src 'self' data:",
     "frame-ancestors 'none'",

@@ -6,3 +6,6 @@ data/
 *.key
 *.crt
 .DS_Store
+.vercel/
+dist-vercel-*/
+.demo-tools/

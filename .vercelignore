@@ -1,0 +1,7 @@
+/*
+!/public
+!/public/**
+!/package.json
+!/package-lock.json
+!/scripts
+!/scripts/prepare-vercel.mjs

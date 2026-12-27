@@ -37,7 +37,7 @@ header h1 { margin: 0; font-size: 1.2rem; }
 }
 .card h2 { margin-top: 0; }
 label { display: block; margin-bottom: 12px; color: var(--muted); }
-label.check { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+label.check:not([hidden]) { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
 
 input:not([type="checkbox"]) {
   width: 100%;
@@ -153,4 +153,12 @@ button.danger { background: var(--congested); }
 @media (max-width: 800px) {
   .call-layout { grid-template-columns: 1fr; height: auto; }
   .chat { height: 260px; }
+}
+
+#createRoom { margin-bottom: 16px; }
+#invitation { padding: 12px; }
+#inviteCode { max-width: 36ch; font-family: monospace; }
+#callView:has(#invitation:not([hidden])) .call-layout { height: calc(100vh - 240px); }
+@media (max-width: 800px) {
+  #callView:has(#invitation:not([hidden])) .call-layout { height: auto; }
 }

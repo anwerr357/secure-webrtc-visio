@@ -19,7 +19,8 @@ export function turnCredentials(user, secret, now = Date.now()) {
   return { username, credential };
 }
 
-export function iceServersFor(user, { stunUrls, turnUrls, turnSecret }) {
+export function iceServersFor(user, { stunUrls, turnUrls, turnSecret, lan }) {
+  if (lan) return [];
   const servers = [];
   if (stunUrls.length) servers.push({ urls: stunUrls });
   if (turnUrls.length && turnSecret) {

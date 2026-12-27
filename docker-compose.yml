@@ -7,12 +7,26 @@ services:
     network_mode: host
     environment:
       PORT: 3000
+      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-1}
+      BIND_HOST: ${PUBLIC_IP:?set PUBLIC_IP in .env}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       TURN_SECRET: ${TURN_SECRET:?set TURN_SECRET in .env}
       TURN_URLS: turn:${PUBLIC_IP:?set PUBLIC_IP in .env}:3478?transport=udp,turn:${PUBLIC_IP:?set PUBLIC_IP in .env}:3478?transport=tcp
       STUN_URLS: stun:${PUBLIC_IP:?set PUBLIC_IP in .env}:3478
     volumes:
-      - ./certs:/app/certs:ro
+      # Only the development pair, never the separate LAN keys.
+      - type: bind
+        source: ./certs/cert.pem
+        target: /app/certs/cert.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./certs/key.pem
+        target: /app/certs/key.pem
+        read_only: true
+        bind:
+          create_host_path: false
       - users:/app/data
     restart: unless-stopped
 
